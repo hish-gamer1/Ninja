@@ -71,10 +71,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              soundEngine.playGameStart();
-              onRestart();
-            }}
+            onClick={onRestart}
             className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-white/10 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-cyan-400"
           >
             <RotateCcw className="h-4 w-4" />

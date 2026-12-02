@@ -135,10 +135,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
-            onClick={() => {
-              soundEngine.playGameStart();
-              onRestart();
-            }}
+            onClick={onRestart}
             className="flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-6 py-3 text-base font-extrabold text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.3)] transition-transform hover:scale-[1.01] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-cyan-300"
           >
             <RotateCcw className="h-5 w-5" />

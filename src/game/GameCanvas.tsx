@@ -5,6 +5,7 @@ import {
   type HandDetectionFrame,
   MediaPipeHandTracker,
 } from '../tracking/handTracker';
+import { StartGestureHold } from '../tracking/startGesture';
 import type {
   AccessibilitySettings,
   ActiveEntity,
@@ -26,6 +27,7 @@ interface GameCanvasProps {
   status: GameStatus;
   controlMode: ControlMode;
   cameraStatus: CameraStatus;
+  canVerifyStart: boolean;
   settings: AccessibilitySettings;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   handTracker: MediaPipeHandTracker;
@@ -33,6 +35,7 @@ interface GameCanvasProps {
   onStatsChange: (stats: GameStats) => void;
   onGameOver: (finalStats: GameStats) => void;
   onHandDetectedChange: (detected: boolean) => void;
+  onGestureProgressChange: (progress: number) => void;
 }
 
 const FRUIT_KINDS: FruitKind[] = [
@@ -71,6 +74,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   status,
   controlMode,
   cameraStatus,
+  canVerifyStart,
   settings,
   videoRef,
   handTracker,
@@ -78,6 +82,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   onStatsChange,
   onGameOver,
   onHandDetectedChange,
+  onGestureProgressChange,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -86,18 +91,22 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   const statusRef = useRef(status);
   const controlModeRef = useRef(controlMode);
   const cameraStatusRef = useRef(cameraStatus);
+  const canVerifyStartRef = useRef(canVerifyStart);
   const settingsRef = useRef(settings);
   const onStatsChangeRef = useRef(onStatsChange);
   const onGameOverRef = useRef(onGameOver);
   const onHandDetectedRef = useRef(onHandDetectedChange);
+  const onGestureProgressRef = useRef(onGestureProgressChange);
 
   statusRef.current = status;
   controlModeRef.current = controlMode;
   cameraStatusRef.current = cameraStatus;
+  canVerifyStartRef.current = canVerifyStart;
   settingsRef.current = settings;
   onStatsChangeRef.current = onStatsChange;
   onGameOverRef.current = onGameOver;
   onHandDetectedRef.current = onHandDetectedChange;
+  onGestureProgressRef.current = onGestureProgressChange;
 
   const gameStateRef = useRef({
     entities: [] as ActiveEntity[],
@@ -321,6 +330,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
     let rafId = 0;
     let lastTime = performance.now();
+    const gestureHold = new StartGestureHold();
+    let gestureProgress = 0;
 
     const syncStats = () => {
       const g = gameStateRef.current;
@@ -628,13 +639,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       g.prevBladeY = g.bladeY;
 
       let detectedNow = false;
+      let openPalm: boolean | undefined;
       const mouseSegments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
 
       if (controlModeRef.current === 'webcam' && cameraStatusRef.current === 'ready' && videoRef.current) {
         const frame = handTracker.detectFrame(videoRef.current, s.seatedMode, s.sensitivity);
         drawCameraPreview(frame);
+        detectedNow = frame?.detected ?? g.handDetected;
         if (frame) {
-          detectedNow = frame.detected;
+          openPalm = frame.openPalm;
           if (frame.detected) {
             g.bladeX = frame.x * w;
             g.bladeY = frame.y * h;
@@ -682,6 +695,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       if (detectedNow !== g.handDetected) {
         g.handDetected = detectedNow;
         onHandDetectedRef.current(detectedNow);
+      }
+
+      const nextProgress = gestureHold.update(canVerifyStartRef.current && !document.hidden ? openPalm : false, now);
+      if (nextProgress !== gestureProgress) {
+        gestureProgress = nextProgress;
+        onGestureProgressRef.current(nextProgress);
       }
 
       // Compute velocity & slicing state

@@ -3,9 +3,11 @@ import {
   HandLandmarker,
   type NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
+import { isOpenPalm } from './startGesture';
 
 export interface HandDetectionFrame {
   detected: boolean;
+  openPalm: boolean;
   /** Normalized mirrored coordinates in [0, 1] mapped to the game arena */
   x: number;
   y: number;
@@ -111,6 +113,7 @@ export class MediaPipeHandTracker {
       this.smoothY = null;
       return {
         detected: false,
+        openPalm: false,
         x: 0.5,
         y: 0.5,
         rawX: 0.5,
@@ -163,6 +166,7 @@ export class MediaPipeHandTracker {
 
     return {
       detected: true,
+      openPalm: isOpenPalm(result.worldLandmarks?.[0] ?? hand),
       x: this.smoothX,
       y: this.smoothY,
       rawX: mirroredRawX,
