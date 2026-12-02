@@ -1,0 +1,6 @@
+{
+  "name": "Gesture Ninja",
+  "description": "An AI-powered, accessible fruit slicing arcade game using real-time webcam hand tracking and keyboard controls.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
