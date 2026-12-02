@@ -2,7 +2,7 @@ import React from 'react';
 import {
   AlertTriangle,
   Camera,
-  CheckCircle2,
+  Hand,
   Loader2,
   MousePointer2,
   Play,
@@ -21,8 +21,9 @@ interface StartScreenProps {
   cameraStatus: CameraStatus;
   cameraError: string | null;
   handDetected: boolean;
+  gestureProgress: number;
   settings: AccessibilitySettings;
-  onStartGame: () => void;
+  onMouseStart: () => void;
   onRequestWebcam: () => void;
   onSelectControlMode: (mode: ControlMode) => void;
   onUpdateSettings: (patch: Partial<AccessibilitySettings>) => void;
@@ -38,8 +39,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   cameraStatus,
   cameraError,
   handDetected,
+  gestureProgress,
   settings,
-  onStartGame,
+  onMouseStart,
   onRequestWebcam,
   onSelectControlMode,
   onUpdateSettings,
@@ -48,11 +50,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 }) => {
   const isWebcamReady = cameraStatus === 'ready';
   const isWebcamLoading = cameraStatus === 'requesting' || cameraStatus === 'loading_model';
-  const canStart = controlMode === 'mouse' || isWebcamReady;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto p-4 sm:p-8">
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-stretch gap-6 rounded-3xl border border-white/12 bg-[#110824]/92 p-6 shadow-2xl backdrop-blur-xl lg:grid-cols-12 lg:p-9">
+    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto p-4 sm:p-8">
+      <div className="mx-auto my-auto grid w-full max-w-5xl grid-cols-1 items-stretch gap-6 rounded-3xl border border-white/12 bg-[#110824]/92 p-6 shadow-2xl backdrop-blur-xl lg:grid-cols-12 lg:p-9">
         {/* Left Column: Title, Instructions, Camera Access & Primary Play Action */}
         <div className="flex flex-col justify-between gap-6 lg:col-span-6">
           <div>
@@ -109,7 +110,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 <span>
                   {controlMode === 'mouse'
                     ? 'Hold your mouse button down and drag across the screen to swing your glowing sword trail.'
-                    : 'Point your index finger in front of your webcam—wave across the screen right now to test your glowing blade trail.'}
+                    : 'Show an open palm to start. Once you’re in, point your index finger to control the blade.'}
                 </span>
               </li>
               <li className="flex items-start gap-3">
@@ -168,15 +169,31 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 )}
 
                 {isWebcamReady && (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <div className="flex items-center gap-2.5 font-medium text-lime-300">
-                      <CheckCircle2 className="h-5 w-5 shrink-0" />
-                      <span>
-                        {handDetected
-                          ? 'Hand detected — move index finger fast to slice!'
-                          : 'Webcam ready — raise one hand in front of camera'}
-                      </span>
+                  <div className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-200">
+                      <Hand aria-hidden="true" className="h-7 w-7" />
                     </div>
+                    <div>
+                      <p className="text-[10px] font-bold tracking-[0.2em] text-cyan-300 uppercase">Start gesture</p>
+                      <p className="font-display text-lg font-bold text-white">Show an open palm</p>
+                      <p className="text-sm text-slate-300">Face your palm toward the camera and hold for one second to start.</p>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label="Start gesture hold"
+                      aria-valuenow={gestureProgress}
+                      className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"
+                    >
+                      <div
+                        className="h-full origin-left rounded-full bg-gradient-to-r from-cyan-400 to-lime-300 transition-transform duration-100 motion-reduce:transition-none"
+                        style={{ transform: `scaleX(${gestureProgress / 100})` }}
+                      />
+                    </div>
+                    <p role="status" className="col-span-2 text-xs font-semibold text-cyan-200">
+                      {gestureProgress > 0
+                        ? 'Palm recognized — keep holding'
+                        : handDetected ? 'Hand in view — extend your fingers' : 'Waiting for your hand…'}
+                    </p>
                   </div>
                 )}
 
@@ -219,14 +236,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             )}
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              {canStart ? (
+              {controlMode === 'mouse' ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    soundEngine.unlock();
-                    soundEngine.playGameStart();
-                    onStartGame();
-                  }}
+                  onClick={onMouseStart}
                   className="flex min-h-[56px] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-7 py-3.5 text-lg font-extrabold text-slate-950 shadow-[0_0_28px_rgba(34,211,238,0.35)] transition-transform hover:scale-[1.01] active:scale-[0.99] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                 >
                   <Play className="h-5 w-5 fill-current" />
@@ -235,17 +248,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    soundEngine.unlock();
-                    if (cameraStatus === 'idle') {
-                      onRequestWebcam();
-                    } else {
-                      onSelectControlMode('mouse');
-                      soundEngine.playGameStart();
-                      onStartGame();
-                    }
-                  }}
-                  className="flex min-h-[56px] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-cyan-400 px-7 py-3.5 text-base font-extrabold text-slate-950 transition-colors hover:bg-cyan-300 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  onClick={cameraStatus === 'idle' ? onRequestWebcam : onMouseStart}
+                  className={`flex min-h-[56px] flex-1 items-center justify-center gap-2.5 rounded-2xl px-7 py-3.5 text-base font-extrabold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                    isWebcamReady
+                      ? 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                      : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                  }`}
                 >
                   {cameraStatus === 'idle' ? (
                     <>

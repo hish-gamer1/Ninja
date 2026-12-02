@@ -74,6 +74,7 @@ export default function App() {
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>('idle');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [handDetected, setHandDetected] = useState(false);
+  const [gestureProgress, setGestureProgress] = useState(0);
   const [settings, setSettings] = useState<AccessibilitySettings>(loadInitialSettings);
   const [resetSignal, setResetSignal] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
@@ -83,6 +84,8 @@ export default function App() {
   );
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const canVerifyStart = status === 'START' && controlMode === 'webcam' && cameraStatus === 'ready' &&
+    Boolean(username.trim()) && !showUsernameModal && !showLeaderboard;
 
   const [stats, setStats] = useState<GameStats>(() => ({
     score: 0,
@@ -133,6 +136,7 @@ export default function App() {
 
   const requestWebcam = useCallback(async () => {
     if (cameraStatus === 'requesting' || cameraStatus === 'loading_model') return;
+    soundEngine.unlock();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraStatus('error');
@@ -220,7 +224,7 @@ export default function App() {
     [settings.relaxedMode, username]
   );
 
-  const handleStartGame = useCallback(() => {
+  const beginRun = useCallback(() => {
     if (!username.trim()) {
       setShowUsernameModal(true);
       return;
@@ -229,17 +233,18 @@ export default function App() {
     setIsNewBest(false);
     setResetSignal((n) => n + 1);
     setStatus('PLAYING');
+    soundEngine.playGameStart();
   }, [stats.bestScore, username]);
 
-  const handleRestart = useCallback(() => {
-    if (stats.score > 0) {
-      recordScoreToLeaderboard(stats);
-    }
-    runStartBestRef.current = stats.bestScore;
-    setIsNewBest(false);
-    setResetSignal((n) => n + 1);
-    setStatus('PLAYING');
-  }, [recordScoreToLeaderboard, stats]);
+  const handleMouseStart = useCallback(() => {
+    setControlMode('mouse');
+    beginRun();
+  }, [beginRun]);
+
+  const handleGestureProgress = useCallback((progress: number) => {
+    setGestureProgress(progress);
+    if (progress === 100 && canVerifyStart) beginRun();
+  }, [beginRun, canVerifyStart]);
 
   const handleGameOver = useCallback(
     (finalStats: GameStats) => {
@@ -266,6 +271,16 @@ export default function App() {
     setResetSignal((n) => n + 1);
     setStatus('START');
   }, [recordScoreToLeaderboard, stats]);
+
+  const handleRestart = useCallback(() => {
+    if (controlMode === 'webcam') {
+      soundEngine.playUiClick();
+      handleMainMenu();
+      return;
+    }
+    recordScoreToLeaderboard(stats);
+    beginRun();
+  }, [beginRun, controlMode, handleMainMenu, recordScoreToLeaderboard, stats]);
 
   const handleSaveUsername = useCallback((nextName: string) => {
     const saved = saveUsername(nextName);
@@ -297,6 +312,7 @@ export default function App() {
         status={status}
         controlMode={controlMode}
         cameraStatus={cameraStatus}
+        canVerifyStart={canVerifyStart}
         settings={settings}
         videoRef={videoRef}
         handTracker={trackerRef.current}
@@ -304,6 +320,7 @@ export default function App() {
         onStatsChange={setStats}
         onGameOver={handleGameOver}
         onHandDetectedChange={setHandDetected}
+        onGestureProgressChange={handleGestureProgress}
       />
 
       {(status === 'PLAYING' || status === 'PAUSED') && (
@@ -329,8 +346,9 @@ export default function App() {
           cameraStatus={cameraStatus}
           cameraError={cameraError}
           handDetected={handDetected}
+          gestureProgress={canVerifyStart ? gestureProgress : 0}
           settings={settings}
-          onStartGame={handleStartGame}
+          onMouseStart={handleMouseStart}
           onRequestWebcam={requestWebcam}
           onSelectControlMode={setControlMode}
           onUpdateSettings={handleUpdateSettings}
